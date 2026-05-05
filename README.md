@@ -6,26 +6,17 @@ A Claude Code MCP server that exposes web search and web fetch tools, with suppo
 
 ## Installation
 
-### From PyPI
-
-```bash
-pip install ollama-web-tools-mcp
-ollama-web-tools-configure
-```
-
-Restart Claude Code after configuration.
-
 ### From GitHub
 
 ```bash
-pip install git+https://github.com/YOUR_USERNAME/ollama-web-tools-mcp.git
+pip install git+https://github.com/chakkritte/ollama-web-tools-mcp.git
 ollama-web-tools-configure
 ```
 
 ### From Local Clone
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/ollama-web-tools-mcp.git
+git clone https://github.com/chakkritte/ollama-web-tools-mcp.git
 cd ollama-web-tools-mcp
 pip install -e .
 ollama-web-tools-configure

@@ -30,11 +30,10 @@ When you run `ollama-web-tools-configure` for the first time, it will:
    - **Ollama** — Uses Ollama's hosted `/api/web_search` and `/api/web_fetch` endpoints (requires a free API key).
    - **SearXNG** — Uses your own self-hosted SearXNG instance (no Ollama key needed).
 2. **Prompt for credentials:**
-   - **Ollama:** Guides you to get a free key from https://ollama.com/settings/keys and paste it. The key is **hidden while typing** (like a password) and is automatically saved to a `.env` file.
+   - **Ollama:** Guides you to get a free key from https://ollama.com/settings/keys and paste it. The key is **hidden while typing** (like a password).
    - **SearXNG:** Asks for your instance URL (e.g., `http://localhost:8080`) and optionally an API key if your instance requires authentication.
-3. **Detect uv or python** — If you have [uv](https://github.com/astral-sh/uv) installed, it will use it for faster, dependency-free runs. Otherwise, it falls back to `python`.
-4. **Write Claude Code config** — Automatically registers the server in `~/.claude/claude_code_config.json`.
-5. **Tell you to restart Claude Code** — The tools will appear after restart.
+3. **Write Claude Code config** — Automatically registers the server in `~/.claude/claude_code_config.json` using the exact Python interpreter that ran the configure script.
+4. **Tell you to restart Claude Code** — The tools will appear after restart.
 
 ### Pass API key directly (non-interactive)
 
@@ -44,29 +43,7 @@ If you already have your key, you can pass it as an argument to skip the prompt 
 ollama-web-tools-configure your_api_key_here
 ```
 
-The key is masked in output (e.g., `4****O`) and saved to `.env` automatically.
-
-### Using uv
-
-If you have [uv](https://github.com/astral-sh/uv) installed:
-
-```bash
-uv run configure.py
-```
-
-Or configure manually:
-
-```json
-{
-  "mcpServers": {
-    "ollama-web-tools": {
-      "type": "stdio",
-      "command": "uv",
-      "args": ["run", "/ABSOLUTE/PATH/TO/server.py"]
-    }
-  }
-}
-```
+The key is masked in output (e.g., `4****O`).
 
 ## Manual Setup
 
@@ -79,17 +56,38 @@ If you prefer not to use the automatic setup script:
      "mcpServers": {
        "ollama-web-tools": {
          "type": "stdio",
-         "command": "ollama-web-tools-mcp"
+         "command": "/ABSOLUTE/PATH/TO/python",
+         "args": ["-m", "ollama_web_tools_mcp"]
        }
      }
    }
    ```
-3. Set environment variables via `.env` file or shell:
-   - **Ollama backend:** `OLLAMA_API_KEY`
-   - **SearXNG backend:** `SEARCH_BACKEND=searxng` and `SEARXNG_URL`
+   Use the full path to the Python interpreter from the environment where the package is installed (e.g. a conda env or virtualenv). This avoids PATH issues when Claude Code launches the server from a different context.
+3. Set environment variables via the `env` key in the config:
+   ```json
+   {
+     "mcpServers": {
+       "ollama-web-tools": {
+         "type": "stdio",
+         "command": "/ABSOLUTE/PATH/TO/python",
+         "args": ["-m", "ollama_web_tools_mcp"],
+         "env": {
+           "SEARCH_BACKEND": "ollama",
+           "OLLAMA_API_KEY": "your_key_here"
+         }
+       }
+     }
+   }
+   ```
+   - **Ollama backend:** `SEARCH_BACKEND=ollama` and `OLLAMA_API_KEY`
+   - **SearXNG backend:** `SEARCH_BACKEND=searxng`, `SEARXNG_URL`
 4. Restart Claude Code.
 
+> **Tip:** If you run `which python` in the terminal where you installed the package, use that exact path as the `command`.
+
 ## Environment
+
+The server reads all configuration from environment variables passed by the MCP harness (via the `env` block in `claude_code_config.json`).
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
@@ -128,3 +126,15 @@ Then point `SEARXNG_URL` to `http://localhost:8080`.
 
 - `web_search` — Search the web using the configured backend.
 - `web_fetch` — Fetch a webpage using the configured backend.
+
+## Troubleshooting
+
+### "OLLAMA_API_KEY not set" error
+
+The server always starts and registers its tools, even if credentials are missing. If you see this error when Claude Code tries to use a tool, it means the `env` block in your `claude_code_config.json` is missing or the key is empty. Re-run `ollama-web-tools-configure` to fix it.
+
+### Tools don't appear in Claude Code
+
+1. Check that `~/.claude/claude_code_config.json` has an `mcpServers.ollama-web-tools` entry.
+2. Restart Claude Code after any config change.
+3. Make sure the `command` path is the full absolute path to the Python interpreter where you installed the package.

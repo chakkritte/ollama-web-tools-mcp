@@ -8,10 +8,6 @@ import sys
 from abc import ABC, abstractmethod
 from typing import Any
 
-from dotenv import load_dotenv
-
-load_dotenv()
-
 import httpx
 from mcp.server.fastmcp import FastMCP
 
@@ -261,9 +257,4 @@ def web_fetch(url: str) -> str:
 # Entry point
 # ---------------------------------------------------------------------------
 def main():
-    try:
-        _ensure_backend()
-    except RuntimeError as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
-        sys.exit(1)
     mcp.run()

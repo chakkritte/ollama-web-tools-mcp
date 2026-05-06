@@ -66,15 +66,8 @@ def prompt_non_empty(prompt_text: str) -> str:
         print("Value cannot be empty.")
 
 
-def prompt_optional(prompt_text: str) -> str:
-    """Prompt for an optional string."""
-    return input(prompt_text).strip()
-
-
-def prompt_api_key(repo_dir):
-    """Interactively prompt for and save the Ollama API key."""
-    env_file = repo_dir / ".env"
-
+def prompt_api_key() -> str:
+    """Interactively prompt for the Ollama API key."""
     print("=" * 50)
     print("Step 1: Ollama API Key")
     print("=" * 50)
@@ -97,20 +90,14 @@ def prompt_api_key(repo_dir):
             break
         print("API key cannot be empty. Please paste your key.")
 
-    with open(env_file, "w") as f:
-        f.write(f"OLLAMA_API_KEY={key}\n")
-
     print()
-    print(f"Saved API key: {mask_key(key)}")
-    print(f"Saved to: {env_file}")
+    print(f"API key entered: {mask_key(key)}")
     print()
     return key
 
 
-def prompt_searxng_url(repo_dir):
+def prompt_searxng_url() -> tuple[str, str]:
     """Interactively prompt for SearXNG URL and optional API key."""
-    env_file = repo_dir / ".env"
-
     print("=" * 50)
     print("Step 1: SearXNG Configuration")
     print("=" * 50)
@@ -129,25 +116,24 @@ def prompt_searxng_url(repo_dir):
     print()
     key = getpass.getpass("SearXNG API key (optional): ").strip()
 
-    with open(env_file, "w") as f:
-        f.write(f"SEARCH_BACKEND=searxng\n")
-        f.write(f"SEARXNG_URL={url}\n")
-        if key:
-            f.write(f"SEARXNG_API_KEY={key}\n")
-
     print()
-    print(f"Saved SearXNG URL: {url}")
+    print(f"SearXNG URL: {url}")
     if key:
-        print(f"Saved API key: {mask_key(key)}")
-    print(f"Saved to: {env_file}")
+        print(f"API key: {mask_key(key)}")
     print()
     return url, key
 
 
 def main():
-    repo_dir = Path(__file__).resolve().parent.parent
-    server_script = repo_dir / "server.py"
-    is_local = server_script.exists() and (repo_dir / ".git").exists()
+    # Load existing config to check for previously saved credentials
+    config_path = get_config_path()
+    existing_config = load_config(config_path)
+    existing_env = (
+        existing_config
+        .get("mcpServers", {})
+        .get("ollama-web-tools", {})
+        .get("env", {})
+    )
 
     print()
     print("=" * 50)
@@ -168,43 +154,39 @@ def main():
     print(f"\nSelected backend: {backend}")
 
     # --- Backend-specific configuration ---
-    env_file = repo_dir / ".env"
     env_vars: dict[str, str] = {}
 
     if backend == "ollama":
         api_key = os.environ.get("OLLAMA_API_KEY", "").strip()
 
-        if not api_key and env_file.exists():
-            from dotenv import load_dotenv
-            load_dotenv(dotenv_path=env_file)
-            api_key = os.environ.get("OLLAMA_API_KEY", "").strip()
+        # Fall back to existing config if not in shell environment
+        if not api_key:
+            api_key = existing_env.get("OLLAMA_API_KEY", "").strip()
 
         # Accept API key from command-line argument
         cli_key = sys.argv[1] if len(sys.argv) > 1 else ""
         if cli_key and not api_key:
             api_key = cli_key.strip()
-            with open(env_file, "w") as f:
-                f.write(f"OLLAMA_API_KEY={api_key}\n")
-            print(f"Using API key from command line: {mask_key(api_key)}")
-            print(f"Saved to: {env_file}\n")
+            print(f"Using API key from command line: {mask_key(api_key)}\n")
         elif not api_key:
-            api_key = prompt_api_key(repo_dir)
+            api_key = prompt_api_key()
         else:
             print(f"OLLAMA_API_KEY is already set: {mask_key(api_key)}\n")
 
+        env_vars["SEARCH_BACKEND"] = "ollama"
         env_vars["OLLAMA_API_KEY"] = api_key
     else:
         url = os.environ.get("SEARXNG_URL", "").strip()
         key = os.environ.get("SEARXNG_API_KEY", "").strip()
 
-        if not url and env_file.exists():
-            from dotenv import load_dotenv
-            load_dotenv(dotenv_path=env_file)
-            url = os.environ.get("SEARXNG_URL", "").strip()
-            key = os.environ.get("SEARXNG_API_KEY", "").strip()
+        # Fall back to existing config if not in shell environment
+        if not url:
+            url = existing_env.get("SEARXNG_URL", "").strip()
+        if not key:
+            key = existing_env.get("SEARXNG_API_KEY", "").strip()
 
         if not url:
-            url, key = prompt_searxng_url(repo_dir)
+            url, key = prompt_searxng_url()
         else:
             print(f"SEARXNG_URL is already set: {url}\n")
             if key:
@@ -221,23 +203,15 @@ def main():
     print("=" * 50)
     print()
 
-    if is_local:
-        uv_path = os.popen("which uv").read().strip()
-        if uv_path:
-            command = uv_path
-            args = ["run", str(server_script)]
-            print("Detected 'uv' — using it for faster, dependency-free runs.\n")
-        else:
-            command = sys.executable
-            args = [str(server_script)]
-            print("Using 'python' to run the server.\n")
-    else:
-        command = "ollama-web-tools-mcp"
-        args = []
-        print("Using installed 'ollama-web-tools-mcp' command.\n")
+    # Always use the exact Python interpreter that ran this script.
+    # This avoids PATH issues (e.g. conda envs launched from outside the
+    # activated shell) and skips the slow venv creation that "uv run"
+    # triggers on every server start.
+    command = sys.executable
+    args = ["-m", "ollama_web_tools_mcp"]
+    print(f"Using '{command} -m ollama_web_tools_mcp' to run the server.\n")
 
     # Load and update config
-    config_path = get_config_path()
     config = load_config(config_path)
 
     if "mcpServers" not in config:

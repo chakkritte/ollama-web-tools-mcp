@@ -21,7 +21,7 @@ This is an MCP (Model Context Protocol) server that exposes Ollama's Web Search 
 - **`ollama_web_tools_mcp/configure.py`** — Interactive setup script that writes `~/.claude/claude_code_config.json`.
 - **Root `server.py` and `configure.py`** — Thin wrappers that import from the package for backward compatibility when running from a git clone.
 - **`pyproject.toml`** — Package metadata and entry points (`ollama-web-tools-mcp`, `ollama-web-tools-configure`).
-- **Environment variable** `OLLAMA_API_KEY` is mandatory. The server exits immediately on startup if it is missing.
+- **Environment variable** `OLLAMA_API_KEY` is passed via the MCP config `env` block.
 - **`httpx.Client`** — used inside a context manager for each tool invocation, with a 30-second timeout.
 - **Error handling** — tools catch `httpx.HTTPStatusError` and `httpx.RequestError` and return human-readable error strings rather than raising, so the MCP client receives graceful failures.
 
